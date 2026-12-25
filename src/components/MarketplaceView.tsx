@@ -157,10 +157,8 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
                 className="flex flex-col justify-between overflow-hidden rounded-[20px] border border-[#dee2de] bg-[#f9faf7] p-3"
               >
                 {/* Live rendered mini preview inside inner frame */}
-                <div className="pointer-events-none relative overflow-hidden rounded-[12px] border border-[#eef1ed] bg-[#fefffc] p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-                  <div className="mx-auto max-h-[280px] overflow-hidden">
-                    <Artboard doc={{ ...tpl.doc, aspect: '1:1' }} compact />
-                  </div>
+                <div className="pointer-events-none relative overflow-hidden rounded-[12px] border border-[#eef1ed] bg-[#fefffc] p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                  <Artboard doc={{ ...tpl.doc, aspect: '1:1' }} compact />
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between px-2 pb-2 pt-4">

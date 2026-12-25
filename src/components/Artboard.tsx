@@ -43,7 +43,7 @@ export const Artboard: React.FC<ArtboardProps> = ({
         boxShadow: compact
           ? 'none'
           : '0 1px 2px rgba(0,0,0,0.06), 0 12px 32px rgba(44,44,44,0.08)',
-        padding: compact ? '16px' : isWide ? '22px 26px' : '26px 26px 20px',
+        padding: compact ? '14px' : isWide ? '18px 24px 14px' : '24px 26px 18px',
         fontSize: `${doc.settings.fontScale * 100}%`,
       }}
     >
@@ -100,7 +100,7 @@ export const Artboard: React.FC<ArtboardProps> = ({
       )}
 
       {/* Header block */}
-      <header className="relative z-10 mb-2.5 shrink-0">
+      <header className={`relative z-10 shrink-0 ${isWide ? 'mb-1.5' : 'mb-2.5'}`}>
         <div className="mb-1 flex items-center justify-between gap-3 font-mono text-[9.5px] uppercase tracking-[0.08em]" style={{ color: theme.mutedInk }}>
           <span className="truncate">{doc.meta.kicker}</span>
           <span className="shrink-0">{doc.meta.figureNumber || doc.meta.dateLabel}</span>
@@ -116,14 +116,14 @@ export const Artboard: React.FC<ArtboardProps> = ({
         </h2>
 
         {!compact && doc.meta.subtitle && (
-          <p className="mt-1.5 line-clamp-2 max-w-[54ch] font-ui text-[11.5px] font-normal leading-snug" style={{ color: theme.secondaryInk }}>
+          <p className={`mt-1 max-w-[58ch] font-ui font-normal leading-snug ${isWide ? 'line-clamp-1 text-[10.5px]' : 'line-clamp-2 text-[11.5px]'}`} style={{ color: theme.secondaryInk }}>
             {doc.meta.subtitle}
           </p>
         )}
       </header>
 
       {/* Main visualization body with strict min-h-0 containment */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-center overflow-hidden py-1.5">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-center overflow-hidden py-1">
         <InfographicRenderer doc={doc} theme={theme} compact={compact} />
       </main>
 

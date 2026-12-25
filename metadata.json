@@ -1,0 +1,6 @@
+{
+  "name": "Aestatics",
+  "description": "An editorial studio for generating aesthetic stats and infographics from data and AI, featuring 16 curated visualization formats, GLSL shader paper surfaces, a custom template marketplace, and high-DPI PNG, JPG, and PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

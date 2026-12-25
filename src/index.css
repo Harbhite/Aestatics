@@ -1,0 +1,207 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-pixel: "Jacquard 12", Georgia, serif;
+
+  --color-paper: #fffcfc;
+  --color-blush: #fcf8f8;
+  --color-ivory: #fefffc;
+  --color-eggplant: #31263b;
+  --color-deep-ink: #01011b;
+  --color-display-ink: #14141c;
+  --color-secondary-ink: #43394c;
+  --color-muted-ink: #6e6674;
+  --color-rule: #dbd7da;
+  --color-strong-rule: #afa9b1;
+  --color-grid: #e9e5e8;
+  --color-ochre: #a98529;
+  --color-rose-edge: #cda0a5;
+  --color-rose: #f5c0c0;
+  --color-lavender: #ad8eb6;
+  --color-teal: #0e4c56;
+  --color-vermilion: #d95022;
+  --color-mint: #a0d7d1;
+  --color-mint-soft: #d0ebe8;
+  --color-mint-wash: #e7f5f3;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  background-color: #fffcfc;
+  color: #31263b;
+}
+
+body {
+  overflow-x: clip;
+  background-color: #fffcfc;
+}
+
+.font-display-expanded {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 112;
+}
+
+.font-editorial-italic {
+  font-family: var(--font-editorial);
+  font-style: italic;
+}
+
+.font-pixel-accent {
+  font-family: var(--font-pixel);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Drafting Grid Field */
+.drafting-grid {
+  background-image:
+    linear-gradient(to right, rgba(219, 215, 218, 0.65) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(219, 215, 218, 0.65) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.drafting-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(245, 192, 192, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 192, 192, 0.08) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Subtle SVG Noise Grain Overlay */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+
+/* Halftone dot field matching drafting triptych style */
+.halftone-dots {
+  background-image: radial-gradient(rgba(49, 38, 59, 0.16) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+.halftone-dots-light {
+  background-image: radial-gradient(rgba(255, 252, 252, 0.25) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+/* Engineered Drafting Button with Corner Registration Loops */
+.engineered-btn {
+  position: relative;
+  border-radius: 1px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(to right, #fffcfc, #fffcfc) padding-box,
+    linear-gradient(45deg, #cda0a5, #31263b) border-box;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.engineered-btn:hover {
+  background:
+    linear-gradient(to right, #f8f2f3, #f8f2f3) padding-box,
+    linear-gradient(45deg, #b97d85, #14141c) border-box;
+}
+
+.engineered-btn-dark {
+  position: relative;
+  border-radius: 1px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(to right, #14141c, #14141c) padding-box,
+    linear-gradient(45deg, #f5c0c0, #ad8eb6) border-box;
+  color: #f5c0c0;
+}
+
+/* Double demonstration frame (pastoral reference) */
+.double-frame {
+  background: rgba(222, 226, 222, 0.24);
+  border: 1px solid #dee2de;
+  border-radius: 24px;
+  padding: 12px;
+}
+
+.double-frame-inner {
+  background: #fefffc;
+  border-radius: 12px;
+  box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.06), 0px 8px 20px rgba(49, 38, 59, 0.05);
+}
+
+/* Chamfered polygon card matching Smart Actions triptych */
+.chamfer-card {
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+}
+
+/* Torn paper clip for Brutalist Hero Stat */
+.torn-paper-slab {
+  clip-path: polygon(
+    0% 6%, 4% 2%, 9% 5%, 15% 1%, 22% 4%, 29% 2%, 37% 5%, 44% 1%, 52% 4%, 60% 2%, 68% 5%, 76% 1%, 84% 4%, 92% 2%, 98% 5%, 100% 2%,
+    99% 25%, 100% 48%, 99% 73%, 100% 94%,
+    95% 98%, 88% 95%, 80% 99%, 71% 96%, 62% 99%, 54% 95%, 45% 98%, 36% 95%, 27% 99%, 18% 96%, 9% 98%, 2% 95%, 0% 97%,
+    1% 74%, 0% 51%, 1% 28%
+  );
+}
+
+/* Announcement ribbon infinite scroll */
+@keyframes ribbon-marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.ribbon-scroll {
+  display: flex;
+  width: max-content;
+  animation: ribbon-marquee 52s linear infinite;
+}
+
+.ribbon-scroll:hover {
+  animation-play-state: paused;
+}
+
+/* Thin custom scrollbars inside studio sidebars */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(49, 38, 59, 0.16);
+  border-radius: 3px;
+}
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(49, 38, 59, 0.3);
+}
+
+/* White Paper editorial drop cap */
+.whitepaper-dropcap::first-letter {
+  font-family: var(--font-editorial);
+  font-size: 3.4rem;
+  font-weight: 500;
+  float: left;
+  line-height: 0.82;
+  margin-right: 0.55rem;
+  margin-top: 0.15rem;
+  color: #31263b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-scroll {
+    animation: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}

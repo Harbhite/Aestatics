@@ -1,360 +1,396 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
 import type { AestaticDoc, AppView, FormatId } from '../types/aestatic';
-import { FORMAT_REGISTRY } from '../lib/themes';
 import { DEFAULT_DOC, MARKETPLACE_TEMPLATES } from '../lib/presets';
-import { SPRINGS, staggerDraftReveal } from '../lib/motion';
-import { ShaderCanvas } from './ShaderCanvas';
-import { ChevronCapsule, CornerMarks, EngineeredButton, FadingRules, HorizonStripes } from './DraftingChrome';
+import { FORMAT_BY_ID } from '../lib/themes';
+import { EASINGS, SPRINGS } from '../lib/motion';
 import { Artboard } from './Artboard';
+import {
+  BlueSkyArt,
+  HorizonStripes,
+  PastoralButton,
+  PastoralTextAction,
+  PixelSpecimen,
+} from './DraftingChrome';
 
 interface LandingViewProps {
   onNavigate: (view: AppView) => void;
   onOpenDoc: (doc: AestaticDoc) => void;
 }
 
-const PREVIEW_FORMATS: { id: FormatId; label: string }[] = [
-  { id: 'curved-arc', label: 'Curved Arcs' },
-  { id: 'guilloche-rank', label: 'Guilloché Rank' },
-  { id: 'waffle-100', label: 'Waffle 100' },
-  { id: 'waves-area', label: 'Disruption Wave' },
-  { id: 'arch-treemap', label: 'Arch Treemap' },
-  { id: 'drafting-triptych', label: 'Drafting Triptych' },
+const SHOWCASE_FORMATS: { id: FormatId; label: string; tplIndex: number }[] = [
+  { id: 'curved-arc', label: 'Curved Arcs', tplIndex: 0 },
+  { id: 'guilloche-rank', label: 'Guilloché Ledger', tplIndex: 1 },
+  { id: 'waffle-100', label: 'Waffle 100', tplIndex: 3 },
+  { id: 'waves-area', label: 'Disruption Wave', tplIndex: 4 },
+  { id: 'drafting-triptych', label: 'Drafting Triptych', tplIndex: 6 },
+  { id: 'arch-treemap', label: 'Arch Treemap', tplIndex: 7 },
+  { id: 'radial-polar', label: 'Polar Rings', tplIndex: 11 },
 ];
 
-const PILLARS = [
+const PROGRESSION_STEPS = [
   {
-    title: '16 Editorial Formats',
-    caption: 'Swap any dataset seamlessly between curved arcs, guilloché ledgers, waffle matrices, treemaps, and drafting triptychs.',
-    img: '/src/assets/images/icon_3d_prism_chart_1798158002637.jpg',
-    actionLabel: 'Explore Studio',
+    num: '01',
+    title: 'Raw Data',
+    caption: 'Paste notes, upload CSV sheets, or type a single brief.',
+    aspect: '1:1' as const,
+    showGrid: true,
+    showAnnotations: false,
+  },
+  {
+    num: '02',
+    title: 'Editorial Structure',
+    caption: 'Swap across 16 publication formats with zero data loss.',
+    aspect: '4:5' as const,
+    showGrid: true,
+    showAnnotations: true,
+  },
+  {
+    num: '03',
+    title: 'Published Visual',
+    caption: 'Harmonize paper stock, GLSL grain, and export crisp PNG, JPG, or PDF.',
+    aspect: '4:5' as const,
+    showGrid: false,
+    showAnnotations: true,
+  },
+];
+
+const STORY_WINDOWS = [
+  {
+    image: '/src/assets/images/icon_3d_prism_chart_1798158002637.jpg',
+    title: 'Sixteen Formats, One Schema',
+    caption: 'From guilloché rankings to architectural treemaps, every shape reads the same clean dataset.',
+    cta: 'Open the Studio',
     view: 'studio' as AppView,
   },
   {
-    title: 'AI Art Director',
-    caption: 'Describe a story or paste raw CSV notes. Our Gemini drafting desk selects the format, copy, annotations, and palette.',
-    img: '/src/assets/images/icon_3d_ai_astrolabe_1798158002918.jpg',
-    actionLabel: 'Open AI Desk',
-    view: 'studio' as AppView,
-  },
-  {
-    title: 'Template Marketplace',
-    caption: 'Browse curated broadsheet systems, remix custom shader themes in one click, and publish your own templates.',
-    img: '/src/assets/images/icon_3d_marketplace_folio_1798158003239.jpg',
-    actionLabel: 'Visit Marketplace',
+    image: '/src/assets/images/icon_3d_marketplace_folio_1798158003239.jpg',
+    title: 'Curated Template Marketplace',
+    caption: 'Clone community-crafted visual systems or publish your own custom artboard configurations.',
+    cta: 'Browse Marketplace',
     view: 'marketplace' as AppView,
   },
   {
-    title: 'Print-Ready Press',
-    caption: 'Export lossless PNG, crisp JPG, and vector-framed PDF sheets up to 3× scale with clean WebGL shader compositing.',
-    img: '/src/assets/images/icon_3d_export_press_1798158003677.jpg',
-    actionLabel: 'Read Blueprint',
+    image: '/src/assets/images/icon_3d_export_press_1798158003677.jpg',
+    title: 'Print-Grade Export Engine',
+    caption: 'High-DPI raster and PDF exports with live WebGL shader compositing and safe-zone guides.',
+    cta: 'Read White Paper',
     view: 'whitepaper' as AppView,
   },
 ];
 
 export const LandingView: React.FC<LandingViewProps> = ({ onNavigate, onOpenDoc }) => {
-  const heroRef = useRef<HTMLDivElement>(null);
-  const [previewFormat, setPreviewFormat] = useState<FormatId>('curved-arc');
+  const [activeStep, setActiveStep] = useState<number>(1);
+  const [selectedIdx, setSelectedIdx] = useState<number>(0);
 
-  useEffect(() => {
-    if (heroRef.current) {
-      staggerDraftReveal(heroRef.current.querySelectorAll('[data-reveal]'), 0.08);
-    }
-  }, []);
-
-  const previewDoc: AestaticDoc = {
-    ...DEFAULT_DOC,
-    format: previewFormat,
-    theme:
-      previewFormat === 'drafting-triptych'
-        ? 'charcoal'
-        : previewFormat === 'arch-treemap' || previewFormat === 'waves-area'
-        ? 'archival'
-        : 'paper',
-    shader: previewFormat === 'drafting-triptych' ? 'dot-matrix' : 'guilloche',
-    aspect: previewFormat === 'drafting-triptych' ? '16:9' : '4:5',
-  };
+  const activePreset = SHOWCASE_FORMATS[selectedIdx];
+  const stageDoc = useMemo<AestaticDoc>(() => {
+    const base = MARKETPLACE_TEMPLATES[activePreset.tplIndex]?.doc || DEFAULT_DOC;
+    const step = PROGRESSION_STEPS[activeStep];
+    return {
+      ...base,
+      aspect: base.format === 'drafting-triptych' ? '16:9' : step.aspect,
+      settings: {
+        ...base.settings,
+        showGrid: step.showGrid,
+        showAnnotations: step.showAnnotations,
+        showCornerMarks: activeStep >= 1,
+        showGrain: activeStep >= 2,
+      },
+    };
+  }, [activePreset, activeStep]);
 
   return (
-    <div className="relative w-full">
-      {/* ------------------------------------------------------------------ */}
-      {/* 1. Typographic Drafting-Board Opening with Interactive Shader      */}
-      {/* ------------------------------------------------------------------ */}
-      <section
-        ref={heroRef}
-        className="relative mx-auto flex min-h-[680px] max-w-[1440px] flex-col items-center justify-center overflow-hidden border-x border-b border-[#dbd7da] bg-[#fffcfc] px-6 py-20 text-center sm:px-10"
-      >
-        <ShaderCanvas
-          shader="guilloche"
-          colorA="#cda0a5"
-          colorB="#31263b"
-          intensity={0.42}
-          interactive
+    <div className="bg-[#fefffc] text-[#2c2c2c]">
+      {/* WORLD 1: Full-Bleed Pastoral Opening Landscape */}
+      <section className="relative flex min-h-[680px] flex-col justify-between overflow-hidden sm:min-h-[780px]">
+        <img
+          src="/src/assets/images/horizon_pastoral_landscape_1798158004271.jpg"
+          alt="Sunlit pastoral landscape framing the Aestatics editorial studio"
+          className="absolute inset-0 h-full w-full object-cover object-center"
         />
-        <div className="drafting-grid pointer-events-none absolute inset-0 opacity-75 [mask-image:radial-gradient(ellipse_at_center,transparent_8%,black_78%)]" />
-        <div className="paper-grain pointer-events-none absolute inset-0 opacity-[0.055]" />
-        <CornerMarks color="rgba(49,38,59,0.3)" size={14} offset={18} />
+        {/* Gentle daylight veil for legible upper identity & lower glass panel */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(15,24,28,0.22)_0%,rgba(15,24,28,0.06)_36%,rgba(15,24,28,0.36)_100%)]"
+        />
 
-        <div className="relative z-10 flex max-w-[960px] flex-col items-center">
-          <div
-            data-reveal
-            className="mb-5 font-mono text-[11px] tracking-[0.14em] uppercase text-[#a98529]"
-          >
-            Editorial Infographic Studio · 16 Formats · PNG / JPG / PDF
+        {/* Small centered two-line pixel-serif identity in upper sky */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, ease: EASINGS.editorial }}
+          className="relative z-10 pt-24 text-center sm:pt-28"
+        >
+          <div className="font-pixel-identity text-[27px] leading-[1.12] tracking-[-0.03em] text-white drop-shadow-[0_1px_10px_rgba(0,0,0,0.28)]">
+            Aestatics
+            <br />
+            Studio
           </div>
+        </motion.div>
 
-          <h1
-            data-reveal
-            className="text-balance font-display-expanded text-[clamp(2.5rem,5vw,4.6rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[#14141c]"
+        {/* Lower-left 500px translucent glass promise panel */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.12, ease: EASINGS.editorial }}
+          className="relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-10 sm:px-8 sm:pb-14"
+        >
+          <div className="landscape-glass max-w-[500px] p-6 sm:p-8">
+            <h1 className="font-pixel-serif text-[34px] text-white sm:text-[42px]">
+              Make your numbers look like literature.
+            </h1>
+            <p className="mt-3 max-w-[44ch] font-ui text-[15px] font-medium leading-[1.45] text-white/90">
+              An editorial infographic studio turning raw datasets and AI briefs into sixteen timeless print formats — exported sharp in PNG, JPG, and PDF.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <PastoralTextAction tone="light" onClick={() => onNavigate('studio')}>
+                Enter the Studio
+              </PastoralTextAction>
+              <button
+                type="button"
+                onClick={() => onNavigate('whitepaper')}
+                className="cursor-pointer font-ui text-[14px] font-medium text-white/80 underline decoration-white/40 underline-offset-4 transition-colors hover:text-white whitespace-nowrap shrink-0"
+              >
+                Read blueprint
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Stepped Dusk Horizon Transition */}
+      <HorizonStripes variant="dusk" />
+
+      {/* WORLD 2: Botanical Pixel Specimen & Editorial Thesis */}
+      <section className="mx-auto max-w-[1160px] px-6 py-24 sm:px-10 sm:py-32">
+        <div className="grid grid-cols-1 items-center gap-12 md:grid-cols-[0.85fr_1.15fr] md:gap-16">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.6, ease: EASINGS.editorial }}
+            className="flex justify-center md:justify-end"
           >
-            Turn raw data into{' '}
-            <span className="font-editorial-italic font-light tracking-[-0.02em] text-[#31263b]">
-              aesthetic statistics
-            </span>
-          </h1>
+            <div className="relative rounded-[24px] border border-[#dee2de] bg-[#f9faf7] p-10 sm:p-12">
+              <PixelSpecimen className="w-[200px] sm:w-[240px]" />
+            </div>
+          </motion.div>
 
-          <p
-            data-reveal
-            className="mt-6 max-w-[580px] font-sans text-lg font-light leading-relaxed text-[#43394c] sm:text-xl"
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.65, ease: EASINGS.editorial }}
+            className="max-w-[520px]"
           >
-            Craft publication-grade graphics from CSV sheets or AI prompts — balanced on warm drafting paper, animated with spring physics, and ready for broadsheet export.
-          </p>
+            <p className="max-w-[360px] font-ui text-[15px] font-medium leading-[1.5] text-[#444141]">
+              Charts should not feel like cold spreadsheet debris. They deserve balanced ink, tactile paper grain, honest proportions, and quiet authority.
+            </p>
+            <h2 className="mt-6 font-pixel-serif text-[38px] text-[#2c2c2c] sm:text-[48px]">
+              Clarity grows when structure and warmth share the same frame.
+            </h2>
+            <div className="mt-6">
+              <PastoralTextAction onClick={() => onNavigate('whitepaper')}>
+                Explore the architecture
+              </PastoralTextAction>
+            </div>
+          </motion.div>
+        </div>
+      </section>
 
-          <div data-reveal className="mt-9 flex flex-wrap items-center justify-center gap-4">
-            <EngineeredButton size="lg" onClick={() => onNavigate('studio')}>
-              Open Aestatics Studio
-              <ArrowRight className="h-4 w-4" />
-            </EngineeredButton>
+      {/* WORLD 3: Schematic Progression & Live Double-Framed Stage */}
+      <section className="relative border-y border-[#dee2de] bg-[#f9faf7]/55 py-20 sm:py-28">
+        <div className="mx-auto max-w-[1320px] px-6 sm:px-10">
+          <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14">
+            {/* Left thesis + 3-step progression + format switcher */}
+            <div className="space-y-8">
+              <div>
+                <h2 className="font-pixel-serif text-[36px] text-[#2c2c2c] sm:text-[44px]">
+                  One dataset. Sixteen editorial voices.
+                </h2>
+                <p className="mt-3 max-w-[44ch] font-ui text-[15px] font-medium leading-[1.48] text-[#444141]">
+                  Step through the Aestatics pipeline and switch chart grammars instantaneously — your rows, labels, and citations stay intact.
+                </p>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('whitepaper')}
-              className="inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-[1px] border border-[#dbd7da] bg-[#fffcfc]/80 px-6 font-sans text-sm font-medium text-[#31263b] transition-colors hover:border-[#afa9b1] hover:bg-[#f2ecef] whitespace-nowrap shrink-0"
+              {/* 3-step progression controls */}
+              <div className="space-y-2 border-t border-[#dee2de] pt-5">
+                {PROGRESSION_STEPS.map((step, idx) => {
+                  const active = activeStep === idx;
+                  return (
+                    <button
+                      key={step.num}
+                      type="button"
+                      onClick={() => setActiveStep(idx)}
+                      className={`flex w-full cursor-pointer items-start gap-4 rounded-[12px] border px-4 py-3.5 text-left transition-all ${
+                        active
+                          ? 'border-[#2c2c2c] bg-[#fefffc] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                          : 'border-transparent hover:border-[#dee2de] hover:bg-[#fefffc]/70'
+                      }`}
+                    >
+                      <span className={`font-mono text-[12px] font-medium tabular-nums ${active ? 'text-[#0081c0]' : 'text-[#646464]'}`}>
+                        {step.num}
+                      </span>
+                      <span>
+                        <span className="block font-ui text-[15px] font-semibold text-[#2c2c2c]">
+                          {step.title}
+                        </span>
+                        <span className="mt-0.5 block font-ui text-[13px] font-normal leading-snug text-[#646464]">
+                          {step.caption}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Format switcher chips */}
+              <div>
+                <div className="mb-2.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[#646464]">
+                  Switch live format
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {SHOWCASE_FORMATS.map((f, idx) => {
+                    const active = selectedIdx === idx;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setSelectedIdx(idx)}
+                        className={`cursor-pointer rounded-[8px] border px-3 py-1.5 font-ui text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          active
+                            ? 'border-[#282834] bg-[#1f1f29] text-white'
+                            : 'border-[#dee2de] bg-[#fefffc] text-[#444141] hover:border-[#b4b8b4]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-1">
+                <PastoralButton onClick={() => onOpenDoc(stageDoc)}>
+                  Remix {FORMAT_BY_ID[stageDoc.format].shortName} in Studio
+                </PastoralButton>
+              </div>
+            </div>
+
+            {/* Right: Double demonstration frame with live Artboard */}
+            <motion.div
+              layout
+              transition={SPRINGS.sheet}
+              className="double-frame relative overflow-hidden"
             >
-              Read White Paper &amp; Blueprint
-            </button>
+              {/* Faint sage-gray schematic drafting accent */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 600 40"
+                className="pointer-events-none mb-2 h-6 w-full text-[#b4b8b4]"
+                fill="none"
+              >
+                <line x1="0" y1="20" x2="600" y2="20" stroke="currentColor" strokeWidth="1" strokeDasharray="4 6" />
+                <circle cx="16" cy="20" r="3" stroke="currentColor" />
+                <circle cx="584" cy="20" r="3" stroke="currentColor" />
+              </svg>
+              <div className="double-frame-inner overflow-hidden p-4 sm:p-6">
+                <Artboard doc={stageDoc} zoom={stageDoc.aspect === '16:9' ? 0.92 : 0.88} />
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef1ed] pt-3 font-mono text-[11px] text-[#646464]">
+                  <span>{FORMAT_BY_ID[stageDoc.format].name}</span>
+                  <span>Step {PROGRESSION_STEPS[activeStep].num} · {PROGRESSION_STEPS[activeStep].title}</span>
+                </div>
+              </div>
+            </motion.div>
           </div>
         </div>
       </section>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* 2. Bespoke 3D Studio Sculptures (Continuous Ruled 4-Column Band)   */}
-      {/* ------------------------------------------------------------------ */}
-      <section className="mx-auto max-w-[1440px] border-x border-b border-[#dbd7da] bg-[#fcf8f8]">
-        <div className="grid grid-cols-1 divide-y divide-[#dbd7da] md:grid-cols-2 md:divide-y-0 lg:grid-cols-4 lg:divide-x">
-          {PILLARS.map((pillar, idx) => (
-            <motion.article
-              key={pillar.title}
-              whileHover={{ y: -3 }}
+      {/* WORLD 4: Broad #0081c0 Blue Sky Product Invitation Panel */}
+      <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 sm:py-24">
+        <div className="sky-invitation-panel relative min-h-[380px] p-8 sm:min-h-[430px] sm:p-14">
+          <BlueSkyArt />
+          {/* Left-edge protective gradient for razor-sharp contrast */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(0,113,172,0.88)_0%,rgba(0,129,192,0.55)_46%,rgba(0,129,192,0.05)_78%)]"
+          />
+
+          <div className="relative z-10 flex max-w-[500px] flex-col items-start justify-between">
+            <h2 className="font-pixel-serif text-[42px] text-white sm:text-[54px]">
+              Turn a plain sentence into a finished broadsheet.
+            </h2>
+            <p className="mt-4 max-w-[40ch] font-ui text-[15px] font-medium leading-[1.48] text-white/92">
+              Describe your story or paste a messy table. The studio picks the ideal format, audits visual contrast, and runs an editor&apos;s red-pen review right inside the canvas.
+            </p>
+            <div className="mt-8">
+              <PastoralButton variant="sky-glass" onClick={() => onNavigate('studio')}>
+                Launch AI Desk
+              </PastoralButton>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* WORLD 5: Three Editorial Story Windows with 3D Sculptures */}
+      <section className="mx-auto max-w-[1320px] px-6 pb-20 pt-4 sm:px-10 sm:pb-24">
+        <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <h2 className="font-pixel-serif text-[36px] text-[#2c2c2c] sm:text-[46px]">
+            Crafted tools for calm publishing.
+          </h2>
+          <PastoralTextAction onClick={() => onNavigate('marketplace')}>
+            See all templates
+          </PastoralTextAction>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {STORY_WINDOWS.map((card) => (
+            <motion.button
+              key={card.title}
+              type="button"
+              whileHover={{ y: -4 }}
               transition={SPRINGS.detent}
-              onClick={() => onNavigate(pillar.view)}
-              className="group flex cursor-pointer flex-col justify-between p-7 transition-colors hover:bg-[#fffcfc]"
+              onClick={() => onNavigate(card.view)}
+              className="group relative flex h-[390px] cursor-pointer flex-col justify-end overflow-hidden rounded-[16px] border border-[#dee2de] bg-[#f9faf7] text-left"
             >
-              <div>
-                <div className="relative mb-6 flex aspect-square w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#e9e5e8] bg-[#fffcfc]">
-                  <img
-                    src={pillar.img}
-                    alt={pillar.title}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                  />
-                  <span className="absolute left-2.5 top-2.5 font-mono text-[10px] text-[#6e6674]">
-                    0{idx + 1}
-                  </span>
-                </div>
-                <h2 className="font-display-expanded text-lg font-bold tracking-[-0.025em] text-[#14141c]">
-                  {pillar.title}
-                </h2>
-                <p className="mt-2 font-sans text-sm leading-relaxed text-[#43394c]">
-                  {pillar.caption}
+              <img
+                src={card.image}
+                alt={card.title}
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="relative z-10 m-3 rounded-[12px] border border-white/70 bg-white/85 p-5 backdrop-blur-md">
+                <h3 className="font-pixel-serif text-[25px] text-[#2c2c2c]">
+                  {card.title}
+                </h3>
+                <p className="mt-1.5 font-ui text-[13.5px] font-medium leading-[1.42] text-[#444141]">
+                  {card.caption}
                 </p>
+                <span className="mt-3 inline-flex items-center gap-1.5 font-ui text-[13px] font-semibold text-[#171717] underline decoration-[#b4b8b4] underline-offset-4">
+                  {card.cta}
+                </span>
               </div>
-              <div className="mt-5 inline-flex items-center gap-2 font-sans text-xs font-medium text-[#31263b] underline decoration-[#dbd7da] underline-offset-4 group-hover:decoration-[#31263b]">
-                {pillar.actionLabel}
-                <ChevronCapsule tone="dark" />
-              </div>
-            </motion.article>
+            </motion.button>
           ))}
         </div>
       </section>
 
-      {/* Stepped pastoral mint horizon separator */}
-      <HorizonStripes variant="mint" />
-
-      {/* ------------------------------------------------------------------ */}
-      {/* 3. Live Polymorphic Canvas Showcase inside Double Frame            */}
-      {/* ------------------------------------------------------------------ */}
-      <section className="mx-auto max-w-[1440px] border-x border-b border-[#dbd7da] bg-[#fefffc] px-6 py-20 sm:px-10">
-        <div className="mx-auto grid max-w-[1220px] grid-cols-1 items-center gap-12 lg:grid-cols-[0.85fr_1.15fr]">
-          <div className="flex flex-col items-start">
-            <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#0e4c56]">
-              Polymorphic Engine
-            </div>
-            <h2 className="mt-3 text-balance font-display-expanded text-[clamp(2rem,3.4vw,3.1rem)] font-bold leading-[1.1] tracking-[-0.03em] text-[#14141c]">
-              One dataset,{' '}
-              <span className="font-editorial-italic font-light text-[#31263b]">
-                sixteen editorial voices
-              </span>
-            </h2>
-            <p className="mt-4 max-w-[42ch] font-sans text-base leading-relaxed text-[#43394c]">
-              Never rebuild a chart from scratch. Switch formats instantaneously below to watch the same policy dataset morph across our drafting renderers with zero data loss.
-            </p>
-
-            {/* Interactive format switcher buttons */}
-            <div className="mt-7 flex flex-wrap gap-2">
-              {PREVIEW_FORMATS.map((f) => {
-                const active = previewFormat === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setPreviewFormat(f.id)}
-                    className={`cursor-pointer rounded-[2px] border px-3.5 py-2 font-mono text-xs transition-all whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'border-[#31263b] bg-[#31263b] text-[#fffcfc]'
-                        : 'border-[#dbd7da] bg-[#fffcfc] text-[#43394c] hover:border-[#31263b]/50'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-8">
-              <EngineeredButton
-                variant="graphite"
-                onClick={() => onOpenDoc(previewDoc)}
-              >
-                Remix this composition
-                <ChevronCapsule tone="light" />
-              </EngineeredButton>
-            </div>
-          </div>
-
-          <div className="double-frame">
-            <div className="double-frame-inner flex items-center justify-center p-4 sm:p-6">
-              <Artboard doc={previewDoc} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* 4. Dark Charcoal Specimen — Complete 16-Format Index               */}
-      {/* ------------------------------------------------------------------ */}
-      <section className="relative mx-auto max-w-[1440px] overflow-hidden border-x border-b border-[#3a3138] bg-[#14141c] px-6 py-20 text-[#faf7f7] sm:px-10">
-        <ShaderCanvas
-          shader="lavender-horizon"
-          colorA="#ad8eb6"
-          colorB="#f5c0c0"
-          intensity={0.45}
-          isDark
-          interactive
-        />
-        <div className="drafting-grid-dark pointer-events-none absolute inset-0" />
-
-        <div className="relative z-10 mx-auto max-w-[1220px]">
-          <div className="mb-12 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#f5c0c0]">
-                Catalogued Specifications
-              </div>
-              <h2 className="mt-2 font-display-expanded text-[clamp(1.9rem,3vw,2.75rem)] font-bold tracking-[-0.03em] text-white">
-                All 16 Visualization Engines
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('marketplace')}
-              className="cursor-pointer border border-[#6a565b] px-4 py-2 font-mono text-xs text-[#f5c0c0] transition-colors hover:bg-[#2b252c] whitespace-nowrap shrink-0"
-            >
-              Browse Template Marketplace →
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-px bg-[#3a3138] sm:grid-cols-2 lg:grid-cols-4">
-            {FORMAT_REGISTRY.map((spec) => {
-              const matched = MARKETPLACE_TEMPLATES.find((t) => t.doc.format === spec.id);
-              return (
-                <button
-                  key={spec.id}
-                  type="button"
-                  onClick={() =>
-                    onOpenDoc(
-                      matched
-                        ? matched.doc
-                        : { ...DEFAULT_DOC, format: spec.id }
-                    )
-                  }
-                  className="group flex cursor-pointer flex-col justify-between bg-[#14141c] p-5 text-left transition-colors hover:bg-[#1e1b26]"
-                >
-                  <div>
-                    <div className="flex items-center justify-between font-mono text-[10px] text-[#ad8eb6]">
-                      <span>{spec.index}</span>
-                      <span>{spec.family}</span>
-                    </div>
-                    <h3 className="mt-2.5 font-display-expanded text-[15px] font-semibold text-white group-hover:text-[#f5c0c0]">
-                      {spec.name}
-                    </h3>
-                    <p className="mt-1.5 font-sans text-xs leading-relaxed text-[#cbb2b6]">
-                      {spec.description}
-                    </p>
-                  </div>
-                  <div className="mt-4 font-mono text-[10px] text-[#99797d] group-hover:text-[#f5c0c0]">
-                    Open format →
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-[1440px] border-x border-[#dbd7da] bg-[#fffcfc] px-6 py-8 sm:px-10">
-        <FadingRules />
-      </div>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* 5. Closing Pastoral Pixel Horizon Landscape                        */}
-      {/* ------------------------------------------------------------------ */}
-      <section className="relative mx-auto max-w-[1440px] overflow-hidden border-x border-b border-[#dbd7da]">
-        <HorizonStripes variant="mint" />
-        <div className="relative h-[440px] w-full overflow-hidden">
-          <img
-            src="/src/assets/images/horizon_pastoral_landscape_1798158004271.jpg"
-            alt="Sunlit pastoral pixel-art park horizon leading toward a distant skyline"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
-
-          {/* Lower-left glass promise panel echoing pastoral design language */}
-          <div className="absolute bottom-6 left-6 right-6 max-w-[500px] rounded-[16px] border border-white/25 bg-black/25 p-7 text-white backdrop-blur-md sm:bottom-10 sm:left-10">
-            <div className="font-pixel-accent text-xl tracking-wide text-[#e7f5f3]">
-              Aestatics Edition 1.0
-            </div>
-            <h2 className="mt-1.5 font-editorial-italic text-3xl leading-tight sm:text-4xl">
-              Data tools should feel like places worth visiting.
-            </h2>
-            <p className="mt-3 font-sans text-sm leading-relaxed text-white/90">
-              Start from a blank CSV, prompt the AI drafting desk, or remix a curated broadsheet template straight into print-ready exports.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-4">
-              <EngineeredButton variant="graphite" onClick={() => onNavigate('studio')}>
-                Launch Studio
-                <ChevronCapsule tone="light" />
-              </EngineeredButton>
-              <button
-                type="button"
-                onClick={() => onNavigate('whitepaper')}
-                className="cursor-pointer font-sans text-sm font-medium text-white underline decoration-white/60 underline-offset-4 hover:decoration-white"
-              >
-                Inspect Architecture
-              </button>
-            </div>
+      {/* WORLD 6: Quiet Closing Invitation Band */}
+      <section className="border-t border-[#dee2de] bg-[#fefffc] px-6 py-24 text-center sm:py-28">
+        <div className="mx-auto max-w-[640px]">
+          <h2 className="font-pixel-serif text-[40px] text-[#2c2c2c] sm:text-[52px]">
+            Ready to publish your next graphic?
+          </h2>
+          <p className="mx-auto mt-4 max-w-[46ch] font-ui text-[15px] font-medium leading-[1.48] text-[#444141]">
+            Start from a curated template, import your own CSV, or draft directly with the AI desk. Everything exports crisp and local.
+          </p>
+          <div className="mt-7 flex items-center justify-center gap-5">
+            <PastoralButton onClick={() => onNavigate('studio')}>
+              Open Studio
+            </PastoralButton>
+            <PastoralTextAction onClick={() => onNavigate('marketplace')}>
+              Browse Templates
+            </PastoralTextAction>
           </div>
         </div>
       </section>

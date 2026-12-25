@@ -9,43 +9,45 @@ interface ArtboardProps {
   doc: AestaticDoc;
   artboardRef?: React.RefObject<HTMLDivElement | null>;
   compact?: boolean;
-  scaleClass?: string;
+  zoom?: number;
 }
 
 export const Artboard: React.FC<ArtboardProps> = ({
   doc,
   artboardRef,
   compact = false,
+  zoom = 1,
 }) => {
   const theme = THEMES[doc.theme] || THEMES.paper;
   const aspectSpec = ASPECTS[doc.aspect] || ASPECTS['4:5'];
-
   const isWide = doc.aspect === '16:9';
+
+  const scaledW = Math.round(aspectSpec.previewWidth * zoom);
   const titleSize = compact
-    ? 'text-lg leading-[1.12]'
+    ? 'text-[17px] leading-[1.15]'
     : isWide
-    ? 'text-[26px] leading-[1.08]'
-    : 'text-[30px] leading-[1.08]';
+    ? 'text-[24px] leading-[1.1]'
+    : 'text-[27px] leading-[1.1]';
 
   return (
     <div
       ref={artboardRef}
-      className="relative flex flex-col justify-between overflow-hidden border select-none"
+      className="relative mx-auto flex flex-col justify-between overflow-hidden rounded-[12px] border select-none"
       style={{
-        width: '100%',
-        maxWidth: compact ? '100%' : `${aspectSpec.previewWidth}px`,
+        width: compact ? '100%' : `${scaledW}px`,
+        maxWidth: '100%',
         aspectRatio: `${aspectSpec.exportWidth} / ${aspectSpec.exportHeight}`,
         backgroundColor: theme.canvas,
         color: theme.ink,
         borderColor: theme.rule,
         boxShadow: compact
           ? 'none'
-          : '0 22px 60px rgba(49, 38, 59, 0.08), 0 4px 16px rgba(49, 38, 59, 0.05)',
-        padding: compact ? '18px' : isWide ? '26px 32px' : '30px 30px 24px',
+          : '0 1px 2px rgba(0,0,0,0.06), 0 12px 32px rgba(44,44,44,0.08)',
+        padding: compact ? '16px' : isWide ? '22px 26px' : '26px 26px 20px',
         fontSize: `${doc.settings.fontScale * 100}%`,
       }}
     >
-      {/* 1. Optional live WebGL GLSL shader backdrop */}
+      {/* Live WebGL GLSL shader backdrop */}
       {doc.shader !== 'none' && !compact && (
         <ShaderCanvas
           shader={doc.shader}
@@ -57,19 +59,18 @@ export const Artboard: React.FC<ArtboardProps> = ({
         />
       )}
 
-      {/* 2. Optional drafting grid */}
+      {/* Optional drafting grid */}
       {doc.settings.showGrid && (
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage: `linear-gradient(to right, ${theme.gridColor} 1px, transparent 1px), linear-gradient(to bottom, ${theme.gridColor} 1px, transparent 1px)`,
             backgroundSize: compact ? '32px 32px' : '48px 48px',
-            maskImage: 'radial-gradient(ellipse at center, rgba(0,0,0,0.45) 35%, rgba(0,0,0,0.95) 100%)',
           }}
         />
       )}
 
-      {/* 3. Subtle SVG paper grain */}
+      {/* Subtle SVG paper grain */}
       {doc.settings.showGrain && (
         <div
           className="paper-grain pointer-events-none absolute inset-0"
@@ -77,30 +78,30 @@ export const Artboard: React.FC<ArtboardProps> = ({
         />
       )}
 
-      {/* 4. Corner registration marks */}
+      {/* Corner registration marks */}
       {doc.settings.showCornerMarks && (
         <CornerMarks
-          color={theme.isDark ? 'rgba(245, 192, 192, 0.35)' : 'rgba(49, 38, 59, 0.35)'}
-          size={compact ? 8 : 12}
-          offset={compact ? 6 : 10}
+          color={theme.isDark ? 'rgba(245, 192, 192, 0.35)' : 'rgba(44, 44, 44, 0.3)'}
+          size={compact ? 8 : 10}
+          offset={compact ? 6 : 9}
         />
       )}
 
-      {/* 5. Safe-zone margin overlay (excluded automatically from export!) */}
+      {/* Export-excluded safe-zone guide */}
       {doc.settings.showSafeZones && (
         <div
           data-export-exclude="true"
-          className="pointer-events-none absolute inset-6 z-40 border border-dashed border-[#d95022]/60"
+          className="pointer-events-none absolute inset-5 z-40 rounded-[6px] border border-dashed border-[#0081c0]/70"
         >
-          <span className="absolute -top-4 left-0 bg-[#d95022] px-1.5 py-0.5 font-mono text-[8px] text-white">
+          <span className="absolute -top-4 left-0 rounded-[4px] bg-[#0081c0] px-1.5 py-0.5 font-mono text-[8px] text-white">
             Safe margin · {aspectSpec.ratio}
           </span>
         </div>
       )}
 
       {/* Header block */}
-      <header className="relative z-10 mb-3 shrink-0">
-        <div className="mb-1.5 flex items-center justify-between gap-3 font-mono text-[10px] tracking-[0.08em] uppercase" style={{ color: theme.mutedInk }}>
+      <header className="relative z-10 mb-2.5 shrink-0">
+        <div className="mb-1 flex items-center justify-between gap-3 font-mono text-[9.5px] uppercase tracking-[0.08em]" style={{ color: theme.mutedInk }}>
           <span className="truncate">{doc.meta.kicker}</span>
           <span className="shrink-0">{doc.meta.figureNumber || doc.meta.dateLabel}</span>
         </div>
@@ -115,34 +116,34 @@ export const Artboard: React.FC<ArtboardProps> = ({
         </h2>
 
         {!compact && doc.meta.subtitle && (
-          <p className="mt-2 max-w-[54ch] font-sans text-[12px] leading-relaxed" style={{ color: theme.secondaryInk }}>
+          <p className="mt-1.5 line-clamp-2 max-w-[54ch] font-ui text-[11.5px] font-normal leading-snug" style={{ color: theme.secondaryInk }}>
             {doc.meta.subtitle}
           </p>
         )}
       </header>
 
-      {/* Main polymorphic visualization body */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-center py-2">
+      {/* Main visualization body with strict min-h-0 containment */}
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-center overflow-hidden py-1.5">
         <InfographicRenderer doc={doc} theme={theme} compact={compact} />
       </main>
 
-      {/* Optional editorial annotation note */}
+      {/* Optional editorial note */}
       {!compact && doc.settings.showAnnotations && doc.annotationText && doc.format !== 'waves-area' && (
         <div
-          className="relative z-10 mt-2 flex items-center justify-between gap-3 border-t border-dashed pt-2 font-sans text-[10.5px]"
+          className="relative z-10 mt-1.5 shrink-0 border-t border-dashed pt-1.5 font-ui text-[10px] font-normal"
           style={{ borderColor: theme.rule, color: theme.secondaryInk }}
         >
-          <span className="italic">Note — {doc.annotationText}</span>
+          <span className="italic truncate block">Note — {doc.annotationText}</span>
         </div>
       )}
 
-      {/* Footer attribution & provenance */}
+      {/* Footer provenance */}
       <footer
-        className="relative z-10 mt-2 flex items-end justify-between gap-4 border-t pt-2.5 font-mono text-[9px]"
+        className="relative z-10 mt-1.5 flex shrink-0 items-end justify-between gap-4 border-t pt-2 font-mono text-[8.5px]"
         style={{ borderColor: theme.rule, color: theme.mutedInk }}
       >
-        <span className="max-w-[75%] truncate leading-tight">{doc.meta.source}</span>
-        <span className="shrink-0 font-display-expanded text-[11px] font-bold tracking-[-0.02em]" style={{ color: theme.ink }}>
+        <span className="max-w-[75%] truncate">{doc.meta.source}</span>
+        <span className="shrink-0 font-pixel-identity text-[14px] leading-none" style={{ color: theme.ink }}>
           Aestatics
         </span>
       </footer>

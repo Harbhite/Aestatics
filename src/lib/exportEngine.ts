@@ -13,21 +13,11 @@ export interface ExportOptions {
   backgroundColor?: string;
 }
 
-/**
- * Exports a DOM artboard element to PNG, JPG, or PDF.
- * Before capture, any live WebGL canvases inside the element are safely snapshotted
- * via an overlay img clone if needed so the exported raster never misses GLSL shaders.
- */
-export async function exportArtboard(
-  node: HTMLElement,
-  options: ExportOptions
-): Promise<void> {
-  const aspectSpec = ASPECTS[options.aspect];
-  const rect = node.getBoundingClientRect();
-  const baseRatio = rect.width > 0 ? aspectSpec.exportWidth / rect.width : options.scale;
-  const pixelRatio = Math.min(3.5, Math.max(1, (baseRatio * options.scale) / 2));
+interface SnapshotRestore {
+  removeTemp: () => void;
+}
 
-  // Snapshot active WebGL canvases to temporary <img> overlays so html-to-image captures shader output
+function snapshotWebGlCanvases(node: HTMLElement): SnapshotRestore {
   const canvases = Array.from(node.querySelectorAll('canvas'));
   const tempImages: HTMLImageElement[] = [];
   const hiddenCanvases: { canvas: HTMLCanvasElement; visibility: string }[] = [];
@@ -38,7 +28,8 @@ export async function exportArtboard(
       if (dataUrl && dataUrl.length > 64) {
         const img = document.createElement('img');
         img.src = dataUrl;
-        img.style.position = canvas.style.position || 'absolute';
+        img.alt = '';
+        img.style.position = 'absolute';
         img.style.inset = '0';
         img.style.width = '100%';
         img.style.height = '100%';
@@ -52,36 +43,87 @@ export async function exportArtboard(
         canvas.style.visibility = 'hidden';
       }
     } catch {
-      // Ignore tainted or uninitialized canvas
+      // Skip tainted or unavailable WebGL canvas safely
     }
   }
 
-  const cleanFileName = options.fileName
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'aestatic-export';
+  return {
+    removeTemp: () => {
+      tempImages.forEach((img) => img.remove());
+      hiddenCanvases.forEach(({ canvas, visibility }) => {
+        canvas.style.visibility = visibility;
+      });
+    },
+  };
+}
+
+function computePixelRatio(node: HTMLElement, aspect: AspectId, scale: 1 | 2 | 3): number {
+  const spec = ASPECTS[aspect];
+  const rect = node.getBoundingClientRect();
+  const baseRatio = rect.width > 0 ? spec.exportWidth / rect.width : 1;
+  const multiplier = scale === 1 ? 1 : scale === 2 ? 1.5 : 2;
+  // Cap so maximum raster side stays under 3800px to avoid browser memory exhaustion
+  const maxSafeRatio = rect.width > 0 ? 3600 / Math.max(rect.width, rect.height) : 3;
+  return Math.min(maxSafeRatio, Math.max(1, baseRatio * multiplier));
+}
+
+async function captureWithFontFallback(
+  node: HTMLElement,
+  format: 'png' | 'jpg',
+  config: Parameters<typeof toPng>[1]
+): Promise<string> {
+  try {
+    return format === 'jpg'
+      ? await toJpeg(node, { ...config, quality: 0.94 })
+      : await toPng(node, config);
+  } catch {
+    // Retry with skipFonts in case external Google Fonts stylesheet blocks CORS reading
+    const safeConfig = { ...config, skipFonts: true };
+    return format === 'jpg'
+      ? await toJpeg(node, { ...safeConfig, quality: 0.94 })
+      : await toPng(node, safeConfig);
+  }
+}
+
+export async function exportArtboard(
+  node: HTMLElement,
+  options: ExportOptions
+): Promise<{ width: number; height: number }> {
+  const aspectSpec = ASPECTS[options.aspect];
+  const pixelRatio = computePixelRatio(node, options.aspect, options.scale);
+  const scaleLabel = options.scale === 1 ? 1 : options.scale === 2 ? 1.5 : 2;
+
+  // Let any pending React paint settle cleanly
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  const restore = snapshotWebGlCanvases(node);
+  const cleanFileName =
+    options.fileName
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'aestatic-export';
 
   const filter = (el: HTMLElement) => {
-    if (el.dataset && el.dataset.exportExclude === 'true') return false;
+    if (el?.dataset?.exportExclude === 'true') return false;
     return true;
   };
 
   try {
     const commonConfig = {
       pixelRatio,
-      cacheBust: true,
-      backgroundColor: options.backgroundColor || '#fffcfc',
+      cacheBust: false,
+      backgroundColor: options.backgroundColor || '#fefffc',
       filter,
     };
 
     if (options.format === 'png') {
-      const dataUrl = await toPng(node, commonConfig);
+      const dataUrl = await captureWithFontFallback(node, 'png', commonConfig);
       triggerDownload(dataUrl, `${cleanFileName}.png`);
     } else if (options.format === 'jpg') {
-      const dataUrl = await toJpeg(node, { ...commonConfig, quality: 0.94 });
+      const dataUrl = await captureWithFontFallback(node, 'jpg', commonConfig);
       triggerDownload(dataUrl, `${cleanFileName}.jpg`);
     } else {
-      const dataUrl = await toPng(node, commonConfig);
+      const dataUrl = await captureWithFontFallback(node, 'png', commonConfig);
       const pdf = new jsPDF({
         orientation: aspectSpec.pdfOrientation,
         unit: 'px',
@@ -93,14 +135,52 @@ export async function exportArtboard(
         creator: 'Aestatics Studio',
         subject: 'Editorial Infographic Export',
       });
-      pdf.addImage(dataUrl, 'PNG', 0, 0, aspectSpec.exportWidth, aspectSpec.exportHeight, undefined, 'FAST');
+      pdf.addImage(
+        dataUrl,
+        'PNG',
+        0,
+        0,
+        aspectSpec.exportWidth,
+        aspectSpec.exportHeight,
+        undefined,
+        'FAST'
+      );
       pdf.save(`${cleanFileName}.pdf`);
     }
+
+    return {
+      width: Math.round(aspectSpec.exportWidth * scaleLabel),
+      height: Math.round(aspectSpec.exportHeight * scaleLabel),
+    };
   } finally {
-    tempImages.forEach((img) => img.remove());
-    hiddenCanvases.forEach(({ canvas, visibility }) => {
-      canvas.style.visibility = visibility;
+    restore.removeTemp();
+  }
+}
+
+export async function copyArtboardPngToClipboard(
+  node: HTMLElement,
+  aspect: AspectId,
+  backgroundColor?: string
+): Promise<void> {
+  const pixelRatio = computePixelRatio(node, aspect, 2);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const restore = snapshotWebGlCanvases(node);
+  try {
+    const dataUrl = await captureWithFontFallback(node, 'png', {
+      pixelRatio,
+      cacheBust: false,
+      backgroundColor: backgroundColor || '#fefffc',
+      filter: (el: HTMLElement) => el?.dataset?.exportExclude !== 'true',
     });
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    } else {
+      throw new Error('Clipboard image copy is not supported in this browser.');
+    }
+  } finally {
+    restore.removeTemp();
   }
 }
 
